@@ -21,3 +21,9 @@ management:
         include: health,info
 societymeet:
   admin-key: ${SOCIETYMEET_ADMIN_KEY:change-me-local-only}
+
+livekit:
+  url: ${LIVEKIT_URL:}
+  api-key: ${LIVEKIT_API_KEY:}
+  api-secret: ${LIVEKIT_API_SECRET:}
+  token-ttl-seconds: ${LIVEKIT_TOKEN_TTL_SECONDS:3600}
