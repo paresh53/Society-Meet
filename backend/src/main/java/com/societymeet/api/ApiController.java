@@ -1,6 +1,7 @@
 package com.societymeet.api;
 import com.societymeet.config.AppProperties;
 import com.societymeet.service.MemberImportService;
+import com.societymeet.service.LiveKitTokenService;
 import java.time.LocalDateTime;
 import java.util.*;
 import org.springframework.http.*;
@@ -15,8 +16,8 @@ import jakarta.validation.constraints.NotEmpty;
 @RestController
 @RequestMapping("/api")
 public class ApiController {
- private final JdbcTemplate db; private final MemberImportService importer; private final AppProperties props;
- public ApiController(JdbcTemplate db,MemberImportService importer,AppProperties props){this.db=db;this.importer=importer;this.props=props;}
+ private final JdbcTemplate db; private final MemberImportService importer; private final AppProperties props; private final LiveKitTokenService liveKit;
+ public ApiController(JdbcTemplate db,MemberImportService importer,AppProperties props,LiveKitTokenService liveKit){this.db=db;this.importer=importer;this.props=props;this.liveKit=liveKit;}
  @PostMapping("/admin/members/import") public Map<String,Object> importMembers(@RequestHeader(value="X-Admin-Key",required=false) String key,@RequestParam("file") MultipartFile file) throws Exception {
   requireAdmin(key); return importer.importFile(file);
  }
@@ -33,6 +34,13 @@ public class ApiController {
   try {db.update("INSERT INTO attendance(meeting_id,member_id,flat_number) VALUES(?,?,?)",meetingId,memberId,m.get("flat"));}
   catch(DuplicateKeyException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,"A participant from this flat has already joined this meeting.");}
   return Map.of("joined",true,"memberName",m.get("name"),"flatNumber",m.get("flat"),"role",m.get("role"));
+ }
+ @PostMapping("/meetings/{meetingId}/livekit-token") public Map<String,String> liveKitToken(@PathVariable long meetingId,@Valid @RequestBody JoinRequest req){
+  Long member=memberId(meetingId,req.mygateId(),req.flatNumber());
+  Map<String,Object> profile=db.queryForMap("SELECT member_name,member_role FROM society_member WHERE id=?",member);
+  String role=Objects.toString(profile.get("member_role"),"MEMBER");
+  String name=Objects.toString(profile.get("member_name"),req.flatNumber());
+  return liveKit.createToken("society-member-"+member,name,"society-meeting-"+meetingId,"HOST".equals(role));
  }
  @PostMapping("/meetings/{meetingId}/questions") public Map<String,Object> question(@PathVariable long meetingId,@Valid @RequestBody QuestionRequest req){
   Long member=memberId(meetingId,req.mygateId(),req.flatNumber());
