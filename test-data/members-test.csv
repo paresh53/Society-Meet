@@ -1,0 +1,3 @@
+MyGateID,FlatNumber,MemberName,IsPrimaryOwner,IsActive,Role
+000,R1-TEST-000,Test Member Zero Zero Zero,TRUE,TRUE,MEMBER
+111,R1-HOST,Test Host One One One,FALSE,TRUE,HOST
