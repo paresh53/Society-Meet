@@ -21,7 +21,8 @@ public class ApiController {
   requireAdmin(key); return importer.importFile(file);
  }
  @GetMapping("/admin/members/count") public Map<String,Object> memberCount(@RequestHeader(value="X-Admin-Key",required=false) String key){requireAdmin(key);return Map.of("count",db.queryForObject("SELECT COUNT(*) FROM society_member",Integer.class));}
- @PostMapping("/meetings") public Map<String,Object> createMeeting(@Valid @RequestBody MeetingRequest req){
+ @PostMapping("/meetings") public Map<String,Object> createMeeting(@RequestHeader(value="X-Admin-Key",required=false) String key,@Valid @RequestBody MeetingRequest req){
+  requireAdmin(key);
   Long id=db.queryForObject("INSERT INTO meeting(title,description,scheduled_at) VALUES(?,?,?) RETURNING id",Long.class,req.title(),req.description(),req.scheduledAt());
   return Map.of("id",id,"title",req.title(),"status","SCHEDULED");
  }
@@ -41,7 +42,8 @@ public class ApiController {
  @GetMapping("/meetings/{meetingId}/questions") public List<Map<String,Object>> questions(@PathVariable long meetingId){
   return db.queryForList("SELECT q.id,q.question,q.created_at,q.answered,m.flat_number,m.member_name FROM meeting_question q JOIN society_member m ON m.id=q.member_id WHERE q.meeting_id=? ORDER BY q.created_at",meetingId);
  }
- @PostMapping("/meetings/{meetingId}/polls") public Map<String,Object> createPoll(@PathVariable long meetingId,@Valid @RequestBody PollRequest req){
+ @PostMapping("/meetings/{meetingId}/polls") public Map<String,Object> createPoll(@RequestHeader(value="X-Admin-Key",required=false) String key,@PathVariable long meetingId,@Valid @RequestBody PollRequest req){
+  requireAdmin(key);
   Long poll=db.queryForObject("INSERT INTO meeting_poll(meeting_id,question) VALUES(?,?) RETURNING id",Long.class,meetingId,req.question());
   List<Map<String,Object>> createdOptions=new ArrayList<>();
   for(String option:req.options()){
