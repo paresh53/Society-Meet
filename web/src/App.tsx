@@ -74,14 +74,31 @@ export default function App() {
   }
   async function testLiveRoom() {
     try {
-      if (!navigator.mediaDevices?.enumerateDevices) { setStatus('Device test is unavailable. Open this page in Chrome over HTTPS and allow device access.'); return; }
+      if (!navigator.mediaDevices?.getUserMedia) {
+        setStatus('Live device test needs Chrome on HTTPS and camera/microphone support.');
+        return;
+      }
+      // Request both devices together so Chrome can grant permissions and the test
+      // can confirm that the camera and microphone actually start.
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+      cameraStreamRef.current?.getTracks().forEach(track => track.stop());
+      micStreamRef.current?.getTracks().forEach(track => track.stop());
+      const videoTracks = stream.getVideoTracks();
+      const audioTracks = stream.getAudioTracks();
+      cameraStreamRef.current = new MediaStream(videoTracks);
+      micStreamRef.current = new MediaStream(audioTracks);
+      setCameraOn(videoTracks.length > 0);
+      setMicOn(audioTracks.length > 0);
       const devices = await navigator.mediaDevices.enumerateDevices();
       const cameras = devices.filter(d => d.kind === 'videoinput').length;
       const microphones = devices.filter(d => d.kind === 'audioinput').length;
-      const cameraReady = !!cameraStreamRef.current?.getVideoTracks().some(t => t.readyState === 'live' && t.enabled);
-      const micReady = !!micStreamRef.current?.getAudioTracks().some(t => t.readyState === 'live' && t.enabled);
-      setStatus('Device test complete: ' + cameras + ' camera(s), ' + microphones + ' microphone(s) detected. Camera ' + (cameraReady ? 'ON and working' : 'OFF') + '; microphone ' + (micReady ? 'ON and working' : 'OFF') + '. Local device test only; no broadcast connection is configured.'); 
-    } catch (error) { setStatus('Device test failed. Check Chrome permissions and retry.'); }
+      setStatus('Live device test active: ' + cameras + ' camera(s) and ' + microphones + ' microphone(s) detected. Camera preview and microphone are enabled on this device only; broadcast is not configured.');
+    } catch (error) {
+      const name = error instanceof DOMException ? error.name : '';
+      setStatus(name === 'NotAllowedError'
+        ? 'Camera/microphone permission was denied. Allow both in Chrome site settings and retry.'
+        : 'Live device test could not start. Check that a camera and microphone are connected, then retry.');
+    }
   }
 
   async function toggleCamera() {
