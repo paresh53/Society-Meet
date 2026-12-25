@@ -30,7 +30,7 @@ const makeId = () => Math.random().toString(36).slice(2, 9).toUpperCase();
 export default function App() {
   const [tab, setTab] = useState<Tab>('overview');
   const [members, setMembers] = useState<Member[]>(() => readStore('sm-members', seedMembers));
-  const [meetings, setMeetings] = useState<Meeting[]>(() => { const saved = readStore<Meeting[]>('sm-meetings', []); return saved.length ? saved : [demoMeeting]; });
+  const [meetings, setMeetings] = useState<Meeting[]>(() => { const saved = readStore<Meeting[]>('sm-meetings', []); return saved.some(m => m.id === demoMeeting.id) ? saved : [demoMeeting, ...saved]; });
   const [questions, setQuestions] = useState<Question[]>(() => readStore('sm-questions', []));
   const [polls, setPolls] = useState<Poll[]>(() => readStore('sm-polls', []));
   const [title, setTitle] = useState('Society General Meeting');
@@ -41,7 +41,7 @@ export default function App() {
   const [status, setStatus] = useState('Demo mode: data is saved in this browser only.');
   const [pollQuestion, setPollQuestion] = useState('');
   const [options, setOptions] = useState('Yes\nNo');
-  const [selectedOption, setSelectedOption] = useState('');
+  const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
   const [questionText, setQuestionText] = useState('');
   const [fileName, setFileName] = useState('');
   const [cameraOn, setCameraOn] = useState(false);
@@ -104,11 +104,12 @@ export default function App() {
   function castVote(pollId: string) {
     if (!joined) { setStatus('Join the meeting first using O12345 and R1-101.'); return; }
     if (polls.find(p => p.id === pollId)?.closed) { setStatus('This poll is closed.'); return; }
+    const selectedOption = selectedOptions[pollId];
     if (!selectedOption) { setStatus('Choose an option first.'); return; }
     const poll = polls.find(p => p.id === pollId);
     if (!poll || !poll.options.some(o => o.id === selectedOption)) { setStatus('Choose an option for this poll before voting.'); return; }
     setPolls(current => current.map(p => p.id === pollId && !p.closed ? { ...p, options: p.options.map(o => o.id === selectedOption ? { ...o, votes: o.votes + 1 } : o) } : p));
-    setStatus('Vote saved locally.'); setSelectedOption('');
+    setStatus('Vote saved locally.'); setSelectedOptions(current => ({ ...current, [pollId]: '' }));
   }
   function addQuestion() {
     if (!joined || !questionText.trim()) { setStatus('Join the meeting and enter your question first.'); return; }
@@ -174,7 +175,7 @@ export default function App() {
             <div className="field-group"><label>Answer options <small>One option per line</small></label><textarea value={options} onChange={e => setOptions(e.target.value)} rows={4} /></div>
             <button className="button button-primary" onClick={addPoll} >Create poll</button>
             <div className="divider-line" /><h3 className="subheading">Active and previous polls</h3>
-            {polls.length === 0 ? <p className="empty-state">No polls created yet.</p> : polls.map(p => <article className="question-row" key={p.id}><div><strong>{p.question}</strong><small>{p.closed ? 'Closed' : 'Open'} · {p.id}</small>{p.options.map(o => <div className="result-row" key={o.id}><label><input type="radio" name={'vote-' + p.id} checked={selectedOption === o.id} onChange={() => setSelectedOption(o.id)}  /> {o.text}</label><strong>{o.votes} votes</strong></div>)}</div><div className="live-actions"><button className="button button-outline compact" onClick={() => castVote(p.id)} >Vote</button><button className="button button-outline compact" onClick={() => setPolls(current => current.map(x => x.id === p.id ? { ...x, closed: true } : x))} disabled={p.closed}>Close</button></div></article>)}
+            {polls.length === 0 ? <p className="empty-state">No polls created yet.</p> : polls.map(p => <article className="question-row" key={p.id}><div><strong>{p.question}</strong><small>{p.closed ? 'Closed' : 'Open'} · {p.id}</small>{p.options.map(o => <div className="result-row" key={o.id}><label><input type="radio" name={'vote-' + p.id} checked={selectedOptions[p.id] === o.id} onChange={() => setSelectedOptions(current => ({ ...current, [p.id]: o.id }))}  /> {o.text}</label><strong>{o.votes} votes</strong></div>)}</div><div className="live-actions"><button className="button button-outline compact" onClick={() => castVote(p.id)} >Vote</button><button className="button button-outline compact" onClick={() => setPolls(current => current.map(x => x.id === p.id ? { ...x, closed: true } : x))} disabled={p.closed}>Close</button></div></article>)}
           </section>
           <section className="surface-card"><div className="card-heading"><div><span className="section-icon blue">☏</span><div><h2>Member questions</h2><p>Questions from the joined sample member.</p></div></div></div>
             <div className="field-group"><label>Your question</label><textarea value={questionText} onChange={e => setQuestionText(e.target.value)} rows={4} placeholder="Write your question here..." /></div>
