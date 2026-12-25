@@ -29,3 +29,4 @@ societymeet:
         member-name: MemberName
         primary-owner: IsPrimaryOwner
         active: IsActive
+        role: Role
