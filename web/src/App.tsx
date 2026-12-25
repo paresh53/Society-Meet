@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 type Tab = 'overview' | 'members' | 'meetings' | 'polls' | 'live';
 type Member = { id: string; name: string; flat: string; role: 'Owner' | 'Tenant'; active: boolean };
@@ -44,11 +44,19 @@ export default function App() {
   const [selectedOption, setSelectedOption] = useState('');
   const [questionText, setQuestionText] = useState('');
   const [fileName, setFileName] = useState('');
+  const [cameraOn, setCameraOn] = useState(false);
+  const [micOn, setMicOn] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const cameraStreamRef = useRef<MediaStream | null>(null);
+  const micStreamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => { localStorage.setItem('sm-members', JSON.stringify(members)); }, [members]);
   useEffect(() => { localStorage.setItem('sm-meetings', JSON.stringify(meetings)); }, [meetings]);
   useEffect(() => { localStorage.setItem('sm-questions', JSON.stringify(questions)); }, [questions]);
   useEffect(() => { localStorage.setItem('sm-polls', JSON.stringify(polls)); }, [polls]);
+
+  useEffect(() => { if (videoRef.current && cameraStreamRef.current) videoRef.current.srcObject = cameraStreamRef.current; }, [cameraOn]);
+  useEffect(() => () => { cameraStreamRef.current?.getTracks().forEach(track => track.stop()); micStreamRef.current?.getTracks().forEach(track => track.stop()); }, []);
 
   const activeMeeting = meetings.find(m => m.id === meetingId);
   const pageTitle = nav.find(item => item.id === tab)?.label ?? 'Overview';
@@ -60,10 +68,21 @@ export default function App() {
   }
   function joinMeeting() {
     const member = members.find(m => m.id.toLowerCase() === memberId.trim().toLowerCase() && m.flat.toLowerCase() === flat.trim().toLowerCase() && m.active);
-    if (!activeMeeting) { setStatus('Select or create a meeting first.'); return; }
-    if (!member) { setJoined(false); setStatus('Member not found. Use a sample MyGate ID and matching flat number from Members.'); return; }
+    if (!activeMeeting) { setJoined(false); setStatus('Select a meeting first. The demo meeting is preselected as GM-2026-001.'); return; }
+    if (!member) { setJoined(false); setStatus('Member not found. Try demo credentials O12345 and R1-101, or reset sample members.'); return; }
     setJoined(true); setStatus('Verified and joined as ' + member.name + ' · ' + member.role + ' · ' + member.flat);
   }
+  async function toggleCamera() {
+    if (cameraOn) { cameraStreamRef.current?.getTracks().forEach(track => track.stop()); cameraStreamRef.current = null; setCameraOn(false); setStatus('Camera preview turned off.'); return; }
+    try { const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); cameraStreamRef.current = stream; setCameraOn(true); setStatus('Camera preview is on in this browser only; it is not being broadcast to other participants.'); }
+    catch (error) { setStatus('Camera could not start. Check browser camera permission and try again.'); }
+  }
+  async function toggleMic() {
+    if (micOn) { micStreamRef.current?.getTracks().forEach(track => track.stop()); micStreamRef.current = null; setMicOn(false); setStatus('Microphone turned off.'); return; }
+    try { micStreamRef.current = await navigator.mediaDevices.getUserMedia({ audio: true, video: false }); setMicOn(true); setStatus('Microphone permission is active locally; audio is not being broadcast.'); }
+    catch (error) { setStatus('Microphone could not start. Check browser microphone permission and try again.'); }
+  }
+
   function addPoll() {
     const values = options.split('\n').map(x => x.trim()).filter(Boolean);
     if (!meetingId || !pollQuestion.trim() || values.length < 2) { setStatus('Enter a meeting, poll question and at least two options.'); return; }
@@ -71,7 +90,8 @@ export default function App() {
     setPolls(current => [poll, ...current]); setPollQuestion(''); setStatus('Poll created in this browser.');
   }
   function castVote(pollId: string) {
-    if (!joined) { setStatus('Join the meeting with a sample member before voting.'); return; }
+    if (!joined) { setStatus('Join the meeting first using O12345 and R1-101.'); return; }
+    if (polls.find(p => p.id === pollId)?.closed) { setStatus('This poll is closed.'); return; }
     if (!selectedOption) { setStatus('Choose an option first.'); return; }
     setPolls(current => current.map(p => p.id === pollId && !p.closed ? { ...p, options: p.options.map(o => o.id === selectedOption ? { ...o, votes: o.votes + 1 } : o) } : p));
     setStatus('Vote saved locally.'); setSelectedOption('');
@@ -129,7 +149,7 @@ export default function App() {
           <section className="surface-card"><div className="card-heading"><div><span className="section-icon green">♧</span><div><h2>Member check-in</h2><p>Verify using the sample member master.</p></div></div></div>
             <div className="field-group"><label>Meeting</label><select value={meetingId} onChange={e => { setMeetingId(e.target.value); setJoined(false); }}><option value="">Select meeting</option>{meetings.map(m => <option key={m.id} value={m.id}>{m.title} · {m.id}</option>)}</select></div>
             <div className="field-row"><div className="field-group"><label>MyGate ID · auto-filled</label><input value={memberId} onChange={e => setMemberId(e.target.value)} placeholder="e.g. O12345" /></div><div className="field-group"><label>Flat number · auto-filled</label><input value={flat} onChange={e => setFlat(e.target.value)} placeholder="R1-101" /></div></div>
-            <button className="button button-outline" onClick={joinMeeting} disabled={!meetingId || !memberId.trim() || !flat.trim()}>Verify and join</button>
+            <button className="button button-outline" onClick={joinMeeting} >Verify and join</button>
             {joined && <div className="joined-indicator"><span /> Member verified for this meeting</div>}
           </section>
         </div>}
@@ -138,20 +158,30 @@ export default function App() {
             <div className="field-group"><label>Meeting</label><select value={meetingId} onChange={e => setMeetingId(e.target.value)}><option value="">Select meeting</option>{meetings.map(m => <option key={m.id} value={m.id}>{m.title}</option>)}</select></div>
             <div className="field-group"><label>Poll question</label><input value={pollQuestion} onChange={e => setPollQuestion(e.target.value)} placeholder="What should the society decide?" /></div>
             <div className="field-group"><label>Answer options <small>One option per line</small></label><textarea value={options} onChange={e => setOptions(e.target.value)} rows={4} /></div>
-            <button className="button button-primary" onClick={addPoll} disabled={!meetingId || !pollQuestion.trim()}>Create poll</button>
+            <button className="button button-primary" onClick={addPoll} >Create poll</button>
             <div className="divider-line" /><h3 className="subheading">Active and previous polls</h3>
-            {polls.length === 0 ? <p className="empty-state">No polls created yet.</p> : polls.map(p => <article className="question-row" key={p.id}><div><strong>{p.question}</strong><small>{p.closed ? 'Closed' : 'Open'} · {p.id}</small>{p.options.map(o => <div className="result-row" key={o.id}><label><input type="radio" name={'vote-' + p.id} checked={selectedOption === o.id} onChange={() => setSelectedOption(o.id)} disabled={p.closed} /> {o.text}</label><strong>{o.votes} votes</strong></div>)}</div><div className="live-actions"><button className="button button-outline compact" onClick={() => castVote(p.id)} disabled={p.closed}>Vote</button><button className="button button-outline compact" onClick={() => setPolls(current => current.map(x => x.id === p.id ? { ...x, closed: true } : x))} disabled={p.closed}>Close</button></div></article>)}
+            {polls.length === 0 ? <p className="empty-state">No polls created yet.</p> : polls.map(p => <article className="question-row" key={p.id}><div><strong>{p.question}</strong><small>{p.closed ? 'Closed' : 'Open'} · {p.id}</small>{p.options.map(o => <div className="result-row" key={o.id}><label><input type="radio" name={'vote-' + p.id} checked={selectedOption === o.id} onChange={() => setSelectedOption(o.id)}  /> {o.text}</label><strong>{o.votes} votes</strong></div>)}</div><div className="live-actions"><button className="button button-outline compact" onClick={() => castVote(p.id)} >Vote</button><button className="button button-outline compact" onClick={() => setPolls(current => current.map(x => x.id === p.id ? { ...x, closed: true } : x))} disabled={p.closed}>Close</button></div></article>)}
           </section>
           <section className="surface-card"><div className="card-heading"><div><span className="section-icon blue">☏</span><div><h2>Member questions</h2><p>Questions from the joined sample member.</p></div></div></div>
             <div className="field-group"><label>Your question</label><textarea value={questionText} onChange={e => setQuestionText(e.target.value)} rows={4} placeholder="Write your question here..." /></div>
-            <button className="button button-primary" onClick={addQuestion} disabled={!joined || !questionText.trim()}>Submit question</button>
+            <button className="button button-primary" onClick={addQuestion} >Submit question</button>
             <div className="divider-line" /><h3 className="subheading">Question queue</h3>
             {questions.length === 0 ? <p className="empty-state">No questions submitted yet.</p> : questions.map(q => <article className="question-row" key={q.id}><div><strong>{q.flat}</strong><p>{q.text}</p><small>{q.answered ? 'Answered' : 'Pending'}</small></div>{!q.answered && <button className="button button-outline compact" onClick={() => setQuestions(current => current.map(x => x.id === q.id ? { ...x, answered: true } : x))}>Mark answered</button>}</article>)}
           </section>
         </div>}
-        {tab === 'live' && <section className="surface-card live-card"><div className="card-heading"><div><span className="section-icon green">◉</span><div><h2>Live meeting room</h2><p>Live audio/video is not part of this hard-coded demo.</p></div></div><span className="soft-tag">NOT CONFIGURED</span></div>
-          <div className="live-stage"><div className="live-stage-icon">◉</div><strong>Demo mode is ready</strong><p>Meeting creation, member verification, polls and Q&A work locally. Live video needs a separate media server.</p></div>
-          <div className="subtle-note">No camera or microphone will be accessed in this demo.</div>
+        {tab === 'live' && <section className="surface-card live-card"><div className="card-heading"><div><span className="section-icon green">◉</span><div><h2>Live meeting room</h2><p>Camera and microphone controls · local device test</p></div></div><span className="soft-tag">LOCAL TEST</span></div>
+          <div className="live-stage">
+            {cameraOn ? <video ref={videoRef} autoPlay muted playsInline className="camera-preview" /> : <div className="live-stage-icon">◉</div>}
+            <strong>{cameraOn ? 'Camera preview is on' : 'Camera is off'}</strong>
+            <p>Camera and microphone can be tested on this device. This demo does not stream to other participants.</p>
+          </div>
+          <div className="live-actions">
+            <button type="button" className={cameraOn ? "button button-primary" : "button button-outline"} onClick={toggleCamera}>{cameraOn ? 'Turn camera off' : 'Turn camera on'}</button>
+            <button type="button" className={micOn ? "button button-primary" : "button button-outline"} onClick={toggleMic}>{micOn ? 'Turn microphone off' : 'Turn microphone on'}</button>
+            <button type="button" className="button button-outline" onClick={() => setStatus('Live room is in local test mode. No other participant is connected.')}>Test live room</button>
+          </div>
+          <p className="media-status">Camera: {cameraOn ? 'On' : 'Off'} · Microphone: {micOn ? 'On' : 'Off'} · Broadcast: Not configured</p>
+          <div className="subtle-note">Allow camera or microphone permission when Chrome asks. These controls test your device locally; they do not publish audio/video to a meeting.</div>
         </section>}
         <footer className="page-footer">SocietyMeet <span>·</span> Local browser demo <span>·</span> Data stays in this browser.</footer>
       </div>
