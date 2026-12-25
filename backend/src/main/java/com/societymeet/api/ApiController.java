@@ -47,6 +47,18 @@ public class ApiController {
   Long id=db.queryForObject("INSERT INTO meeting_question(meeting_id,member_id,question) VALUES(?,?,?) RETURNING id",Long.class,meetingId,member,req.question());
   return Map.of("id",id,"submitted",true);
  }
+ @PatchMapping("/admin/meetings/{meetingId}/questions/{questionId}/answer") public Map<String,Object> answerQuestion(@RequestHeader(value="X-Admin-Key",required=false) String key,@PathVariable long meetingId,@PathVariable long questionId){
+  requireAdmin(key);
+  int updated=db.update("UPDATE meeting_question SET answered=TRUE WHERE id=? AND meeting_id=?",questionId,meetingId);
+  if(updated==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Question not found.");
+  return Map.of("answered",true,"questionId",questionId);
+ }
+ @PatchMapping("/admin/meetings/{meetingId}/polls/{pollId}/close") public Map<String,Object> closePoll(@RequestHeader(value="X-Admin-Key",required=false) String key,@PathVariable long meetingId,@PathVariable long pollId){
+  requireAdmin(key);
+  int updated=db.update("UPDATE meeting_poll SET open=FALSE WHERE id=? AND meeting_id=? AND open=TRUE",pollId,meetingId);
+  if(updated==0) throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Open poll not found.");
+  return Map.of("closed",true,"pollId",pollId);
+ }
  @GetMapping("/meetings/{meetingId}/questions") public List<Map<String,Object>> questions(@PathVariable long meetingId){
   return db.queryForList("SELECT q.id,q.question,q.created_at,q.answered,m.flat_number,m.member_name FROM meeting_question q JOIN society_member m ON m.id=q.member_id WHERE q.meeting_id=? ORDER BY q.created_at",meetingId);
  }
