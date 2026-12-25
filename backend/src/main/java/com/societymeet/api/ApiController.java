@@ -1,0 +1,70 @@
+package com.societymeet.api;
+import com.societymeet.config.AppProperties;
+import com.societymeet.service.MemberImportService;
+import java.time.LocalDateTime;
+import java.util.*;
+import org.springframework.http.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.dao.DuplicateKeyException;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+@RestController
+@RequestMapping("/api")
+public class ApiController {
+ private final JdbcTemplate db; private final MemberImportService importer; private final AppProperties props;
+ public ApiController(JdbcTemplate db,MemberImportService importer,AppProperties props){this.db=db;this.importer=importer;this.props=props;}
+ @PostMapping("/admin/members/import") public Map<String,Object> importMembers(@RequestHeader(value="X-Admin-Key",required=false) String key,@RequestParam("file") MultipartFile file) throws Exception {
+  requireAdmin(key); return importer.importFile(file);
+ }
+ @GetMapping("/admin/members/count") public Map<String,Object> memberCount(@RequestHeader(value="X-Admin-Key",required=false) String key){requireAdmin(key);return Map.of("count",db.queryForObject("SELECT COUNT(*) FROM society_member",Integer.class));}
+ @PostMapping("/meetings") public Map<String,Object> createMeeting(@Valid @RequestBody MeetingRequest req){
+  Long id=db.queryForObject("INSERT INTO meeting(title,description,scheduled_at) VALUES(?,?,?) RETURNING id",Long.class,req.title(),req.description(),req.scheduledAt());
+  return Map.of("id",id,"title",req.title(),"status","SCHEDULED");
+ }
+ @PostMapping("/meetings/{meetingId}/join") public Map<String,Object> join(@PathVariable long meetingId,@Valid @RequestBody JoinRequest req){
+  var rows=db.query("SELECT id,flat_number,member_name FROM society_member WHERE mygate_id=? AND flat_number=? AND primary_owner=TRUE AND active=TRUE",(rs,n)->Map.of("id",rs.getLong("id"),"flat",rs.getString("flat_number"),"name",Objects.toString(rs.getString("member_name"),"")),req.mygateId().trim(),req.flatNumber().trim());
+  if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"This MyGate ID is not an active primary owner for the supplied flat.");
+  Map<String,Object> m=rows.get(0); long memberId=(long)m.get("id");
+  try {db.update("INSERT INTO attendance(meeting_id,member_id,flat_number) VALUES(?,?,?)",meetingId,memberId,m.get("flat"));}
+  catch(DuplicateKeyException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,"A participant from this flat has already joined this meeting.");}
+  return Map.of("joined",true,"memberName",m.get("name"),"flatNumber",m.get("flat"));
+ }
+ @PostMapping("/meetings/{meetingId}/questions") public Map<String,Object> question(@PathVariable long meetingId,@Valid @RequestBody QuestionRequest req){
+  Long member=memberId(req.mygateId(),req.flatNumber());
+  Long id=db.queryForObject("INSERT INTO meeting_question(meeting_id,member_id,question) VALUES(?,?,?) RETURNING id",Long.class,meetingId,member,req.question());
+  return Map.of("id",id,"submitted",true);
+ }
+ @GetMapping("/meetings/{meetingId}/questions") public List<Map<String,Object>> questions(@PathVariable long meetingId){
+  return db.queryForList("SELECT q.id,q.question,q.created_at,q.answered,m.flat_number,m.member_name FROM meeting_question q JOIN society_member m ON m.id=q.member_id WHERE q.meeting_id=? ORDER BY q.created_at",meetingId);
+ }
+ @PostMapping("/meetings/{meetingId}/polls") public Map<String,Object> createPoll(@PathVariable long meetingId,@Valid @RequestBody PollRequest req){
+  Long poll=db.queryForObject("INSERT INTO meeting_poll(meeting_id,question) VALUES(?,?) RETURNING id",Long.class,meetingId,req.question());
+  for(String option:req.options()) db.update("INSERT INTO poll_option(poll_id,option_text) VALUES(?,?)",poll,option);
+  return Map.of("id",poll,"question",req.question(),"options",req.options());
+ }
+ @PostMapping("/meetings/{meetingId}/polls/{pollId}/vote") public Map<String,Object> vote(@PathVariable long meetingId,@PathVariable long pollId,@Valid @RequestBody VoteRequest req){
+  Long member=memberId(req.mygateId(),req.flatNumber());
+  Integer open=db.queryForObject("SELECT COUNT(*) FROM meeting_poll WHERE id=? AND meeting_id=? AND open=TRUE",Integer.class,pollId,meetingId);
+  if(open==null||open==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Poll is closed or not found.");
+  try{db.update("INSERT INTO poll_vote(poll_id,member_id,option_id) SELECT ?,?,id FROM poll_option WHERE id=? AND poll_id=?",pollId,member,req.optionId(),pollId);}
+  catch(DuplicateKeyException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,"You have already voted in this poll.");}
+  return Map.of("voted",true);
+ }
+ @GetMapping("/meetings/{meetingId}/polls/{pollId}/results") public List<Map<String,Object>> results(@PathVariable long meetingId,@PathVariable long pollId){
+  return db.queryForList("SELECT o.id,o.option_text,COUNT(v.id) AS votes FROM poll_option o LEFT JOIN poll_vote v ON v.option_id=o.id WHERE o.poll_id=? GROUP BY o.id,o.option_text ORDER BY o.id",pollId);
+ }
+ private Long memberId(String id,String flat){
+  List<Long> rows=db.query("SELECT id FROM society_member WHERE mygate_id=? AND flat_number=? AND primary_owner=TRUE AND active=TRUE",(rs,n)->rs.getLong(1),id.trim(),flat.trim());
+  if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Member is not eligible."); return rows.get(0);
+ }
+ private void requireAdmin(String key){if(key==null||!key.equals(props.getAdminKey()))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Admin key is missing or invalid.");}
+ public record MeetingRequest(@NotBlank String title,String description,LocalDateTime scheduledAt){}
+ public record JoinRequest(@NotBlank String mygateId,@NotBlank String flatNumber){}
+ public record QuestionRequest(@NotBlank String mygateId,@NotBlank String flatNumber,@NotBlank String question){}
+ public record PollRequest(@NotBlank String question,@NotEmpty List<String> options){}
+ public record VoteRequest(@NotBlank String mygateId,@NotBlank String flatNumber,long optionId){}
+}
