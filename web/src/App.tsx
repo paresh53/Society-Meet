@@ -24,6 +24,7 @@ export default function App() {
   const [pollQuestion, setPollQuestion] = useState('');
   const [options, setOptions] = useState('Yes\nNo');
   const [pollId, setPollId] = useState('');
+  const [createdOptions, setCreatedOptions] = useState<Array<{id:number;text:string}>>([]);
   const [optionId, setOptionId] = useState('');
   const [pollResults, setPollResults] = useState<Array<{id:number;option_text:string;votes:number}>>([]);
   const [mediaStatus, setMediaStatus] = useState('Camera and microphone are off.');
@@ -67,7 +68,7 @@ export default function App() {
   async function createPoll() {
     try {
       const result = await api('/api/meetings/'+meetingId+'/polls',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:pollQuestion,options:options.split('\n').map(x=>x.trim()).filter(Boolean)})});
-      setPollId(String(result.id)); setStatus('Poll created. Poll ID: '+result.id);
+      setPollId(String(result.id)); setCreatedOptions(result.options || []); setStatus('Poll created. Poll ID: '+result.id);
     } catch(error) { setStatus(String(error)); }
   }
 
@@ -121,7 +122,7 @@ export default function App() {
         <label>Poll question<input value={pollQuestion} onChange={e=>setPollQuestion(e.target.value)} placeholder="What should the society decide?"/></label>
         <label>Options (one per line)<textarea value={options} onChange={e=>setOptions(e.target.value)} rows={4}/></label>
         <button disabled={!meetingId||!pollQuestion.trim()} onClick={createPoll}>Create poll</button>
-        {pollId&&<p className="success">Poll ID: {pollId}</p>}
+        {pollId&&<><p className="success">Poll ID: {pollId}</p>{createdOptions.map(option=><p key={option.id}>{option.text} · Option ID: <strong>{option.id}</strong></p>)}</>}
         <hr/><h3>6. Member · Vote</h3>
         <label>Poll ID<input value={pollId} onChange={e=>setPollId(e.target.value)} placeholder="Poll ID"/></label>
         <label>Option ID<input value={optionId} onChange={e=>setOptionId(e.target.value)} placeholder="Option ID"/></label>
