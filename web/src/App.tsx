@@ -80,7 +80,7 @@ export default function App() {
       const microphones = devices.filter(d => d.kind === 'audioinput').length;
       const cameraReady = !!cameraStreamRef.current?.getVideoTracks().some(t => t.readyState === 'live' && t.enabled);
       const micReady = !!micStreamRef.current?.getAudioTracks().some(t => t.readyState === 'live' && t.enabled);
-      setStatus('Device test complete: ' + cameras + ' camera(s), ' + microphones + ' microphone(s) detected. Camera ' + (cameraReady ? 'ON and working' : 'OFF'); 
+      setStatus('Device test complete: ' + cameras + ' camera(s), ' + microphones + ' microphone(s) detected. Camera ' + (cameraReady ? 'ON and working' : 'OFF') + '; microphone ' + (micReady ? 'ON and working' : 'OFF') + '. Local device test only; no broadcast connection is configured.'); 
     } catch (error) { setStatus('Device test failed. Check Chrome permissions and retry.'); }
   }
 
