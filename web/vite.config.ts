@@ -5,3 +5,5 @@ export default defineConfig({
   plugins: [react()],
   base: '/Society-Meet/',
 });
+
+// GitHub Pages preview deployment trigger.
