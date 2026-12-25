@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:16
+    container_name: societymeet-postgres
+    environment:
+      POSTGRES_DB: societymeet
+      POSTGRES_USER: societymeet
+      POSTGRES_PASSWORD: societymeet
+    ports:
+      - "5432:5432"
+    volumes:
+      - societymeet_data:/var/lib/postgresql/data
+volumes:
+  societymeet_data:
