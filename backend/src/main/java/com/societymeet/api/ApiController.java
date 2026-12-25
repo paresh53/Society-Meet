@@ -26,12 +26,12 @@ public class ApiController {
   return Map.of("id",id,"title",req.title(),"status","SCHEDULED");
  }
  @PostMapping("/meetings/{meetingId}/join") public Map<String,Object> join(@PathVariable long meetingId,@Valid @RequestBody JoinRequest req){
-  var rows=db.query("SELECT id,flat_number,member_name FROM society_member WHERE mygate_id=? AND flat_number=? AND primary_owner=TRUE AND active=TRUE",(rs,n)->Map.of("id",rs.getLong("id"),"flat",rs.getString("flat_number"),"name",Objects.toString(rs.getString("member_name"),"")),req.mygateId().trim(),req.flatNumber().trim());
+  var rows=db.query("SELECT id,flat_number,member_name,member_role FROM society_member WHERE mygate_id=? AND flat_number=? AND active=TRUE AND (member_role='HOST' OR primary_owner=TRUE)",(rs,n)->Map.of("id",rs.getLong("id"),"flat",rs.getString("flat_number"),"name",Objects.toString(rs.getString("member_name"),""),"role",rs.getString("member_role")),req.mygateId().trim(),req.flatNumber().trim());
   if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"This MyGate ID is not an active primary owner for the supplied flat.");
   Map<String,Object> m=rows.get(0); long memberId=(long)m.get("id");
   try {db.update("INSERT INTO attendance(meeting_id,member_id,flat_number) VALUES(?,?,?)",meetingId,memberId,m.get("flat"));}
   catch(DuplicateKeyException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,"A participant from this flat has already joined this meeting.");}
-  return Map.of("joined",true,"memberName",m.get("name"),"flatNumber",m.get("flat"));
+  return Map.of("joined",true,"memberName",m.get("name"),"flatNumber",m.get("flat"),"role",m.get("role"));
  }
  @PostMapping("/meetings/{meetingId}/questions") public Map<String,Object> question(@PathVariable long meetingId,@Valid @RequestBody QuestionRequest req){
   Long member=memberId(req.mygateId(),req.flatNumber());
