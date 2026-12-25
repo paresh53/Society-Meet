@@ -34,7 +34,7 @@ public class ApiController {
   return Map.of("joined",true,"memberName",m.get("name"),"flatNumber",m.get("flat"),"role",m.get("role"));
  }
  @PostMapping("/meetings/{meetingId}/questions") public Map<String,Object> question(@PathVariable long meetingId,@Valid @RequestBody QuestionRequest req){
-  Long member=memberId(req.mygateId(),req.flatNumber());
+  Long member=memberId(meetingId,req.mygateId(),req.flatNumber());
   Long id=db.queryForObject("INSERT INTO meeting_question(meeting_id,member_id,question) VALUES(?,?,?) RETURNING id",Long.class,meetingId,member,req.question());
   return Map.of("id",id,"submitted",true);
  }
@@ -50,16 +50,19 @@ public class ApiController {
   Long member=memberId(req.mygateId(),req.flatNumber());
   Integer open=db.queryForObject("SELECT COUNT(*) FROM meeting_poll WHERE id=? AND meeting_id=? AND open=TRUE",Integer.class,pollId,meetingId);
   if(open==null||open==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Poll is closed or not found.");
-  try{db.update("INSERT INTO poll_vote(poll_id,member_id,option_id) SELECT ?,?,id FROM poll_option WHERE id=? AND poll_id=?",pollId,member,req.optionId(),pollId);}
-  catch(DuplicateKeyException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,"You have already voted in this poll.");}
+  try {
+   int inserted=db.update("INSERT INTO poll_vote(poll_id,member_id,option_id) SELECT ?,?,id FROM poll_option WHERE id=? AND poll_id=?",pollId,member,req.optionId(),pollId);
+   if(inserted!=1) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Selected option does not belong to this poll.");
+  } catch(DuplicateKeyException ex){throw new ResponseStatusException(HttpStatus.CONFLICT,"You have already voted in this poll.");}
   return Map.of("voted",true);
  }
  @GetMapping("/meetings/{meetingId}/polls/{pollId}/results") public List<Map<String,Object>> results(@PathVariable long meetingId,@PathVariable long pollId){
   return db.queryForList("SELECT o.id,o.option_text,COUNT(v.id) AS votes FROM poll_option o LEFT JOIN poll_vote v ON v.option_id=o.id WHERE o.poll_id=? GROUP BY o.id,o.option_text ORDER BY o.id",pollId);
  }
- private Long memberId(String id,String flat){
-  List<Long> rows=db.query("SELECT id FROM society_member WHERE mygate_id=? AND flat_number=? AND primary_owner=TRUE AND active=TRUE",(rs,n)->rs.getLong(1),id.trim(),flat.trim());
-  if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Member is not eligible."); return rows.get(0);
+ private Long memberId(long meetingId,String id,String flat){
+  List<Long> rows=db.query("SELECT m.id FROM society_member m JOIN attendance a ON a.member_id=m.id AND a.meeting_id=? WHERE m.mygate_id=? AND m.flat_number=? AND m.primary_owner=TRUE AND m.active=TRUE",(rs,n)->rs.getLong(1),meetingId,id.trim(),flat.trim());
+  if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Member must join this meeting with an eligible MyGate ID before submitting a question or voting.");
+  return rows.get(0);
  }
  private void requireAdmin(String key){if(key==null||!key.equals(props.getAdminKey()))throw new ResponseStatusException(HttpStatus.UNAUTHORIZED,"Admin key is missing or invalid.");}
  public record MeetingRequest(@NotBlank String title,String description,LocalDateTime scheduledAt){}
