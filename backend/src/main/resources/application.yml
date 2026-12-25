@@ -1,6 +1,8 @@
 server:
   port: ${PORT:8080}
 spring:
+  config:
+    import: optional:classpath:societymeet-member-mapping.properties
   datasource:
     url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/societymeet}
     username: ${SPRING_DATASOURCE_USERNAME:societymeet}
@@ -19,4 +21,3 @@ management:
         include: health,info
 societymeet:
   admin-key: ${SOCIETYMEET_ADMIN_KEY:change-me-local-only}
-  members:
