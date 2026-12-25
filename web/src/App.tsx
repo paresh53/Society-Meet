@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { Room, RoomEvent, Track } from 'livekit-client';
 
 const API = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080').replace(/\/$/, '');
 
@@ -28,7 +29,8 @@ export default function App() {
   const [optionId, setOptionId] = useState('');
   const [pollResults, setPollResults] = useState<Array<{id:number;option_text:string;votes:number}>>([]);
   const [mediaStatus, setMediaStatus] = useState('Camera and microphone are off.');
-  const [stream, setStream] = useState<MediaStream | null>(null);
+  const [liveRoom, setLiveRoom] = useState<Room | null>(null);
+  const roomContainer = useRef<HTMLDivElement>(null);
 
   async function upload() {
     if (!file) { setImportResult('Choose an Excel file first.'); return; }
@@ -84,16 +86,59 @@ export default function App() {
     catch(error) { setStatus(String(error)); }
   }
 
-  async function enableMedia() {
+  async function connectLiveMeeting() {
+    if (!joined || !meetingId) { setMediaStatus('Verify and join this meeting first.'); return; }
     try {
-      const media = await navigator.mediaDevices.getUserMedia({video:true,audio:true});
-      setStream(media);
-      const video = document.querySelector('video#local-preview') as HTMLVideoElement | null;
-      if(video) video.srcObject = media;
-      setMediaStatus('Camera and microphone allowed on this device. Local preview only; remote video requires LiveKit.');
-    } catch(error) { setMediaStatus('Permission denied or device unavailable: '+String(error)); }
+      const credentials = await api('/api/meetings/'+meetingId+'/livekit-token', {
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({mygateId,flatNumber:flat})
+      });
+      const room = new Room({ adaptiveStream:true, dynacast:true });
+      room.on(RoomEvent.TrackSubscribed, (track) => {
+        const element = track.attach();
+        element.style.width = 'min(100%, 420px)';
+        element.style.maxHeight = '280px';
+        element.style.objectFit = 'cover';
+        element.style.borderRadius = '12px';
+        roomContainer.current?.appendChild(element);
+      });
+      room.on(RoomEvent.TrackUnsubscribed, (track) => track.detach().forEach(element => element.remove()));
+      room.on(RoomEvent.LocalTrackPublished, (publication) => {
+        if (publication.track) {
+          const element = publication.track.attach();
+          element.style.width = 'min(100%, 420px)';
+          element.style.maxHeight = '280px';
+          element.style.objectFit = 'cover';
+          element.style.borderRadius = '12px';
+          roomContainer.current?.appendChild(element);
+        }
+      });
+      await room.connect(credentials.serverUrl, credentials.token);
+      await room.localParticipant.setCameraEnabled(true);
+      await room.localParticipant.setMicrophoneEnabled(true);
+      setLiveRoom(room);
+      setMediaStatus('Connected to live meeting room: '+credentials.roomName+' ('+credentials.role+').');
+    } catch(error) { setMediaStatus('Could not connect to LiveKit: '+String(error)); }
   }
-  function stopMedia() { stream?.getTracks().forEach(track=>track.stop()); setStream(null); setMediaStatus('Camera and microphone are off.'); }
+  async function toggleCamera() {
+    if (!liveRoom) return;
+    await liveRoom.localParticipant.setCameraEnabled(!liveRoom.localParticipant.isCameraEnabled);
+  }
+  async function toggleMicrophone() {
+    if (!liveRoom) return;
+    await liveRoom.localParticipant.setMicrophoneEnabled(!liveRoom.localParticipant.isMicrophoneEnabled);
+  }
+  async function toggleScreenShare() {
+    if (!liveRoom) return;
+    await liveRoom.localParticipant.setScreenShareEnabled(!liveRoom.localParticipant.isScreenShareEnabled);
+  }
+  async function disconnectLiveMeeting() {
+    if (liveRoom) await liveRoom.disconnect();
+    setLiveRoom(null);
+    if (roomContainer.current) roomContainer.current.replaceChildren();
+    setMediaStatus('Disconnected from the live meeting.');
+  }
 
   return <main>
     <header><div className="brand">SM</div><div><h1>SocietyMeet</h1><p>Society meetings, member access and live polls</p></div><span className="tag">MVP</span></header>
@@ -130,10 +175,11 @@ export default function App() {
         <button className="secondary" onClick={loadResults}>Refresh poll results</button>
         {pollResults.map(r=><p key={r.id}>{r.option_text}: <strong>{r.votes}</strong> votes (option ID {r.id})</p>)}
       </section>
-      <section className="panel"><h3>7. Device · Camera and microphone</h3>
-        <button onClick={enableMedia}>Allow camera and microphone</button><button className="secondary" onClick={stopMedia}>Turn off</button>
-        <p className="muted">{mediaStatus}</p><video id="local-preview" autoPlay muted playsInline style={{width:'100%',maxHeight:220,borderRadius:12,background:'#172333'}}/>
-      </section>
+      <section className="panel"><h3>7. Live meeting · Video and audio</h3>
+        <p className="muted">Connects to the configured LiveKit server after your meeting attendance is verified.</p>
+        <button disabled={!joined||!!liveRoom} onClick={connectLiveMeeting}>Join live video room</button>
+        <div className="meeting-controls"><button className="secondary" disabled={!liveRoom} onClick={toggleCamera}>Camera on/off</button><button className="secondary" disabled={!liveRoom} onClick={toggleMicrophone}>Mic on/off</button><button className="secondary" disabled={!liveRoom} onClick={toggleScreenShare}>Share screen</button><button className="secondary" disabled={!liveRoom} onClick={disconnectLiveMeeting}>Leave room</button></div>
+        <p className="muted">{mediaStatus}</p><div ref={roomContainer} className="video-grid"/></section>
     </div>
     <footer>Current MVP supports member import, meeting creation, join verification, questions and basic polls. Remote video rooms, host moderation, screen sharing, chat, secure member login and official-resolution voting are not implemented yet.</footer>
   </main>;
