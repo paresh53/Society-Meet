@@ -10,7 +10,7 @@ test('all primary workflows and action buttons work end to end', async ({ page }
   // Overview shortcuts and brand navigation
   await expect(page.getByRole('heading', { name: 'Overview' })).toBeVisible();
   await page.getByRole('button', { name: /Create a meeting/ }).first().click();
-  await expect(page.getByRole('heading', { name: 'Meetings' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Meetings', exact: true })).toBeVisible();
 
   // Create/select meeting and verify member
   await page.getByLabel('Meeting title').fill('E2E Test Meeting');
