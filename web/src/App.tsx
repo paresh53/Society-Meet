@@ -66,6 +66,19 @@ export default function App() {
     try { setQuestions(await api('/api/meetings/'+meetingId+'/questions')); }
     catch(error) { setStatus(String(error)); }
   }
+  async function markAnswered(questionId: number) {
+    try {
+      await api('/api/admin/meetings/'+meetingId+'/questions/'+questionId+'/answer',{method:'PATCH',headers:{'X-Admin-Key':adminKey}});
+      await loadQuestions();
+      setStatus('Question marked as answered.');
+    } catch(error) { setStatus(String(error)); }
+  }
+  async function closePoll() {
+    try {
+      await api('/api/admin/meetings/'+meetingId+'/polls/'+pollId+'/close',{method:'PATCH',headers:{'X-Admin-Key':adminKey}});
+      setStatus('Poll closed. No further votes will be accepted.');
+    } catch(error) { setStatus(String(error)); }
+  }
 
   async function createPoll() {
     try {
@@ -161,7 +174,7 @@ export default function App() {
         <label>Question<textarea value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Type your question for the host"/></label>
         <button disabled={!joined||!question.trim()} onClick={submitQuestion}>Submit question</button>
         <button className="secondary" onClick={loadQuestions}>Refresh questions</button>
-        {questions.map(q=><article className="question" key={q.id}><strong>{q.member_name||q.flat_number}</strong><p>{q.question}</p><small>{q.answered?'Answered':'Pending'}</small></article>)}
+        {questions.map(q=><article className="question" key={q.id}><strong>{q.member_name||q.flat_number}</strong><p>{q.question}</p><small>{q.answered?'Answered':'Pending'}</small>{!q.answered&&<button className="secondary" onClick={()=>markAnswered(q.id)}>Mark answered</button>}</article>)}
       </section>
       <section className="panel"><h3>5. Host · Create a poll</h3>
         <label>Poll question<input value={pollQuestion} onChange={e=>setPollQuestion(e.target.value)} placeholder="What should the society decide?"/></label>
@@ -172,7 +185,7 @@ export default function App() {
         <label>Poll ID<input value={pollId} onChange={e=>setPollId(e.target.value)} placeholder="Poll ID"/></label>
         <label>Option ID<input value={optionId} onChange={e=>setOptionId(e.target.value)} placeholder="Option ID"/></label>
         <button className="secondary" disabled={!joined||!pollId||!optionId} onClick={vote}>Cast vote</button>
-        <button className="secondary" onClick={loadResults}>Refresh poll results</button>
+        <button className="secondary" onClick={loadResults}>Refresh poll results</button><button className="secondary" disabled={!pollId} onClick={closePoll}>Close poll</button>
         {pollResults.map(r=><p key={r.id}>{r.option_text}: <strong>{r.votes}</strong> votes (option ID {r.id})</p>)}
       </section>
       <section className="panel"><h3>7. Live meeting · Video and audio</h3>
