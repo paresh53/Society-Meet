@@ -72,6 +72,15 @@ export default function App() {
     if (!member) { setJoined(false); setStatus('Member not found. Try demo credentials O12345 and R1-101, or reset sample members.'); return; }
     setJoined(true); setStatus('Verified and joined as ' + member.name + ' · ' + member.role + ' · ' + member.flat);
   }
+  async function testLiveRoom() {
+    const devices = await navigator.mediaDevices?.enumerateDevices?.();
+    const cameras = devices?.filter(d => d.kind === 'videoinput').length ?? 0;
+    const microphones = devices?.filter(d => d.kind === 'audioinput').length ?? 0;
+    const cameraReady = !!cameraStreamRef.current?.getVideoTracks().some(t => t.readyState === 'live' && t.enabled);
+    const micReady = !!micStreamRef.current?.getAudioTracks().some(t => t.readyState === 'live' && t.enabled);
+    setStatus('Live room device test: ' + cameras + ' camera(s), ' + microphones + ' microphone(s) detected. Camera ' + (cameraReady ? 'OK' : 'OFF') + '; microphone ' + (micReady ? 'OK' : 'OFF') + '. Local test only; no broadcast connection configured.');
+  }
+
   async function toggleCamera() {
     if (cameraOn) { cameraStreamRef.current?.getTracks().forEach(track => track.stop()); cameraStreamRef.current = null; setCameraOn(false); setStatus('Camera preview turned off.'); return; }
     try { const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false }); cameraStreamRef.current = stream; setCameraOn(true); setStatus('Camera preview is on in this browser only; it is not being broadcast to other participants.'); }
@@ -144,7 +153,7 @@ export default function App() {
             <div className="field-group"><label>Meeting title</label><input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Monthly General Meeting" /></div>
             <div className="field-group"><label>Meeting ID · auto-filled demo ID</label><input value={meetingId} readOnly /></div>
             <button type="button" className="button button-primary" onClick={createMeeting}>Create meeting <span>→</span></button>
-            {meetings.length > 0 && <><div className="divider-line" /><h3 className="subheading">Created meetings</h3>{meetings.map(m => <div className="created-panel" key={m.id}><div><strong>{m.title}</strong><small>ID: {m.id} · {m.createdAt}</small></div><button className="copy-button" onClick={() => { setMeetingId(m.id); setStatus('Selected meeting ' + m.id); }}>Select</button></div>)}</>}
+            {meetings.length > 0 && <><div className="divider-line" /><h3 className="subheading">Created meetings</h3>{meetings.map(m => <div className="created-panel" key={m.id}><div><strong>{m.title}</strong><small>ID: {m.id} · {m.createdAt}</small></div><button type="button" className="copy-button" aria-pressed={meetingId === m.id} onClick={() => { setMeetingId(m.id); setJoined(false); setStatus('Meeting selected: ' + m.title + ' (' + m.id + '). You can now verify and join.'); }}>{meetingId === m.id ? 'Selected ✓' : 'Select meeting'}</button></div>)}</>}
           </section>
           <section className="surface-card"><div className="card-heading"><div><span className="section-icon green">♧</span><div><h2>Member check-in</h2><p>Verify using the sample member master.</p></div></div></div>
             <div className="field-group"><label>Meeting</label><select value={meetingId} onChange={e => { setMeetingId(e.target.value); setJoined(false); }}><option value="">Select meeting</option>{meetings.map(m => <option key={m.id} value={m.id}>{m.title} · {m.id}</option>)}</select></div>
@@ -178,7 +187,7 @@ export default function App() {
           <div className="live-actions">
             <button type="button" className={cameraOn ? "button button-primary" : "button button-outline"} onClick={toggleCamera}>{cameraOn ? 'Turn camera off' : 'Turn camera on'}</button>
             <button type="button" className={micOn ? "button button-primary" : "button button-outline"} onClick={toggleMic}>{micOn ? 'Turn microphone off' : 'Turn microphone on'}</button>
-            <button type="button" className="button button-outline" onClick={() => setStatus('Live room is in local test mode. No other participant is connected.')}>Test live room</button>
+            <button type="button" className="button button-outline" onClick={testLiveRoom}>Test live room</button>
           </div>
           <p className="media-status">Camera: {cameraOn ? 'On' : 'Off'} · Microphone: {micOn ? 'On' : 'Off'} · Broadcast: Not configured</p>
           <div className="subtle-note">Allow camera or microphone permission when Chrome asks. These controls test your device locally; they do not publish audio/video to a meeting.</div>
