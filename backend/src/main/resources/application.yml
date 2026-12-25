@@ -20,13 +20,3 @@ management:
 societymeet:
   admin-key: ${SOCIETYMEET_ADMIN_KEY:change-me-local-only}
   members:
-    excel:
-      sheet-name: ${SOCIETYMEET_EXCEL_SHEET:Members}
-      header-row: 1
-      columns:
-        mygate-id: MyGateID
-        flat-number: FlatNumber
-        member-name: MemberName
-        primary-owner: IsPrimaryOwner
-        active: IsActive
-        role: Role
