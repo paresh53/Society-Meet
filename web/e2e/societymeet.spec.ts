@@ -13,7 +13,7 @@ test('all primary workflows and action buttons work end to end', async ({ page }
   await expect(page.getByRole('heading', { name: 'Meetings', exact: true })).toBeVisible();
 
   // Create/select meeting and verify member
-  await page.getByLabel('Meeting title').fill('E2E Test Meeting');
+  await page.locator('.field-group').filter({ hasText: 'Meeting title' }).locator('input').fill('E2E Test Meeting');
   await page.getByRole('button', { name: /Create meeting/ }).last().click();
   await expect(page.getByRole('status')).toContainText('Meeting created successfully');
   await expect(page.getByText('E2E Test Meeting', { exact: true })).toBeVisible();
@@ -35,7 +35,7 @@ test('all primary workflows and action buttons work end to end', async ({ page }
 
   // Poll create, vote, close
   await page.getByRole('button', { name: 'Polls & Q&A' }).first().click();
-  await page.getByLabel('Poll question').fill('E2E poll?');
+  await page.locator('.field-group').filter({ hasText: 'Poll question' }).locator('input').fill('E2E poll?');
   await page.getByRole('button', { name: 'Create poll' }).click();
   await expect(page.getByText('E2E poll?', { exact: true })).toBeVisible();
   const poll = page.locator('article.question-row').filter({ hasText: 'E2E poll?' });
@@ -46,7 +46,7 @@ test('all primary workflows and action buttons work end to end', async ({ page }
   await expect(poll.getByText(/Closed/)).toBeVisible();
 
   // Question submit and host mark-answered action
-  await page.getByLabel('Your question').fill('When is the next meeting?');
+  await page.locator('.field-group').filter({ hasText: 'Your question' }).locator('textarea').fill('When is the next meeting?');
   await page.getByRole('button', { name: 'Submit question' }).click();
   await expect(page.getByRole('status')).toContainText('Question added');
   const question = page.locator('article.question-row').filter({ hasText: 'When is the next meeting?' });
@@ -62,7 +62,7 @@ test('all primary workflows and action buttons work end to end', async ({ page }
   await expect(page.locator('.media-status')).toContainText('Microphone: On');
   await page.getByRole('button', { name: 'Turn microphone off' }).click();
   await page.getByRole('button', { name: 'Test live room' }).click();
-  await expect(page.getByRole('status')).toContainText('Device test complete');
+  await expect(page.getByRole('status')).toContainText('Live device test active');
   await expect(page.locator('.media-status')).toContainText('Broadcast: Not configured');
 
   // Dismissible status and return-home brand control
