@@ -13,6 +13,7 @@ const nav: { id: Tab; label: string; icon: string }[] = [
   { id: 'polls', label: 'Polls & Q&A', icon: '☷' },
   { id: 'live', label: 'Live meeting', icon: '◉' },
 ];
+const demoMeeting: Meeting = { id: 'GM-2026-001', title: 'Society General Meeting', createdAt: 'Demo meeting' };
 const seedMembers: Member[] = [
   { id: 'O12345', name: 'Amit Sharma', flat: 'R1-101', role: 'Owner', active: true },
   { id: 'T12346', name: 'Neha Sharma', flat: 'R1-101', role: 'Tenant', active: true },
@@ -29,13 +30,13 @@ const makeId = () => Math.random().toString(36).slice(2, 9).toUpperCase();
 export default function App() {
   const [tab, setTab] = useState<Tab>('overview');
   const [members, setMembers] = useState<Member[]>(() => readStore('sm-members', seedMembers));
-  const [meetings, setMeetings] = useState<Meeting[]>(() => readStore('sm-meetings', []));
+  const [meetings, setMeetings] = useState<Meeting[]>(() => { const saved = readStore<Meeting[]>('sm-meetings', []); return saved.length ? saved : [demoMeeting]; });
   const [questions, setQuestions] = useState<Question[]>(() => readStore('sm-questions', []));
   const [polls, setPolls] = useState<Poll[]>(() => readStore('sm-polls', []));
   const [title, setTitle] = useState('Society General Meeting');
-  const [meetingId, setMeetingId] = useState('');
-  const [memberId, setMemberId] = useState('');
-  const [flat, setFlat] = useState('');
+  const [meetingId, setMeetingId] = useState('GM-2026-001');
+  const [memberId, setMemberId] = useState('O12345');
+  const [flat, setFlat] = useState('R1-101');
   const [joined, setJoined] = useState(false);
   const [status, setStatus] = useState('Demo mode: data is saved in this browser only.');
   const [pollQuestion, setPollQuestion] = useState('');
@@ -52,10 +53,10 @@ export default function App() {
   const activeMeeting = meetings.find(m => m.id === meetingId);
   const pageTitle = nav.find(item => item.id === tab)?.label ?? 'Overview';
   function createMeeting() {
-    if (!title.trim()) return;
-    const meeting = { id: makeId(), title: title.trim(), createdAt: new Date().toLocaleString() };
-    setMeetings(current => [meeting, ...current]); setMeetingId(meeting.id); setJoined(false);
-    setStatus('Meeting created locally. ID: ' + meeting.id);
+    if (!title.trim()) { setStatus('Meeting title is required.'); return; }
+    const meeting = { id: 'GM-' + new Date().getFullYear() + '-' + makeId(), title: title.trim(), createdAt: new Date().toLocaleString() };
+    setMeetings(current => [meeting, ...current.filter(m => m.id !== meeting.id)]); setMeetingId(meeting.id); setJoined(false);
+    setStatus('Meeting created successfully. Meeting ID has been generated and filled automatically: ' + meeting.id);
   }
   function joinMeeting() {
     const member = members.find(m => m.id.toLowerCase() === memberId.trim().toLowerCase() && m.flat.toLowerCase() === flat.trim().toLowerCase() && m.active);
@@ -121,12 +122,13 @@ export default function App() {
         {tab === 'meetings' && <div className="page-grid">
           <section className="surface-card"><div className="card-heading"><div><span className="section-icon violet">▣</span><div><h2>Create a meeting</h2><p>Set up a meeting in this browser.</p></div></div><span className="soft-tag">LOCAL</span></div>
             <div className="field-group"><label>Meeting title</label><input value={title} onChange={e => setTitle(e.target.value)} placeholder="e.g. Monthly General Meeting" /></div>
-            <button className="button button-primary" onClick={createMeeting} disabled={!title.trim()}>Create meeting <span>→</span></button>
+            <div className="field-group"><label>Meeting ID · auto-filled demo ID</label><input value={meetingId} readOnly /></div>
+            <button type="button" className="button button-primary" onClick={createMeeting}>Create meeting <span>→</span></button>
             {meetings.length > 0 && <><div className="divider-line" /><h3 className="subheading">Created meetings</h3>{meetings.map(m => <div className="created-panel" key={m.id}><div><strong>{m.title}</strong><small>ID: {m.id} · {m.createdAt}</small></div><button className="copy-button" onClick={() => { setMeetingId(m.id); setStatus('Selected meeting ' + m.id); }}>Select</button></div>)}</>}
           </section>
           <section className="surface-card"><div className="card-heading"><div><span className="section-icon green">♧</span><div><h2>Member check-in</h2><p>Verify using the sample member master.</p></div></div></div>
             <div className="field-group"><label>Meeting</label><select value={meetingId} onChange={e => { setMeetingId(e.target.value); setJoined(false); }}><option value="">Select meeting</option>{meetings.map(m => <option key={m.id} value={m.id}>{m.title} · {m.id}</option>)}</select></div>
-            <div className="field-row"><div className="field-group"><label>MyGate ID</label><input value={memberId} onChange={e => setMemberId(e.target.value)} placeholder="e.g. O12345" /></div><div className="field-group"><label>Flat number</label><input value={flat} onChange={e => setFlat(e.target.value)} placeholder="R1-101" /></div></div>
+            <div className="field-row"><div className="field-group"><label>MyGate ID · auto-filled</label><input value={memberId} onChange={e => setMemberId(e.target.value)} placeholder="e.g. O12345" /></div><div className="field-group"><label>Flat number · auto-filled</label><input value={flat} onChange={e => setFlat(e.target.value)} placeholder="R1-101" /></div></div>
             <button className="button button-outline" onClick={joinMeeting} disabled={!meetingId || !memberId.trim() || !flat.trim()}>Verify and join</button>
             {joined && <div className="joined-indicator"><span /> Member verified for this meeting</div>}
           </section>
