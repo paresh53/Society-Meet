@@ -73,12 +73,15 @@ export default function App() {
     setJoined(true); setStatus('Verified and joined as ' + member.name + ' · ' + member.role + ' · ' + member.flat);
   }
   async function testLiveRoom() {
-    const devices = await navigator.mediaDevices?.enumerateDevices?.();
-    const cameras = devices?.filter(d => d.kind === 'videoinput').length ?? 0;
-    const microphones = devices?.filter(d => d.kind === 'audioinput').length ?? 0;
-    const cameraReady = !!cameraStreamRef.current?.getVideoTracks().some(t => t.readyState === 'live' && t.enabled);
-    const micReady = !!micStreamRef.current?.getAudioTracks().some(t => t.readyState === 'live' && t.enabled);
-    setStatus('Live room device test: ' + cameras + ' camera(s), ' + microphones + ' microphone(s) detected. Camera ' + (cameraReady ? 'OK' : 'OFF') + '; microphone ' + (micReady ? 'OK' : 'OFF') + '. Local test only; no broadcast connection configured.');
+    try {
+      if (!navigator.mediaDevices?.enumerateDevices) { setStatus('Device test is unavailable. Open this page in Chrome over HTTPS and allow device access.'); return; }
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const cameras = devices.filter(d => d.kind === 'videoinput').length;
+      const microphones = devices.filter(d => d.kind === 'audioinput').length;
+      const cameraReady = !!cameraStreamRef.current?.getVideoTracks().some(t => t.readyState === 'live' && t.enabled);
+      const micReady = !!micStreamRef.current?.getAudioTracks().some(t => t.readyState === 'live' && t.enabled);
+      setStatus('Device test complete: ' + cameras + ' camera(s), ' + microphones + ' microphone(s) detected. Camera ' + (cameraReady ? 'ON and working' : 'OFF'); 
+    } catch (error) { setStatus('Device test failed. Check Chrome permissions and retry.'); }
   }
 
   async function toggleCamera() {
@@ -102,6 +105,8 @@ export default function App() {
     if (!joined) { setStatus('Join the meeting first using O12345 and R1-101.'); return; }
     if (polls.find(p => p.id === pollId)?.closed) { setStatus('This poll is closed.'); return; }
     if (!selectedOption) { setStatus('Choose an option first.'); return; }
+    const poll = polls.find(p => p.id === pollId);
+    if (!poll || !poll.options.some(o => o.id === selectedOption)) { setStatus('Choose an option for this poll before voting.'); return; }
     setPolls(current => current.map(p => p.id === pollId && !p.closed ? { ...p, options: p.options.map(o => o.id === selectedOption ? { ...o, votes: o.votes + 1 } : o) } : p));
     setStatus('Vote saved locally.'); setSelectedOption('');
   }
