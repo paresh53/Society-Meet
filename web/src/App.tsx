@@ -41,7 +41,7 @@ export default function App() {
 
   async function createMeeting() {
     try {
-      const result = await api('/api/meetings', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title})});
+      const result = await api('/api/meetings', {method:'POST',headers:{'Content-Type':'application/json','X-Admin-Key':adminKey},body:JSON.stringify({title})});
       setMeetingId(String(result.id)); setJoined(false); setStatus('Meeting created. ID: '+result.id);
     } catch(error) { setStatus(String(error)); }
   }
@@ -67,7 +67,7 @@ export default function App() {
 
   async function createPoll() {
     try {
-      const result = await api('/api/meetings/'+meetingId+'/polls',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question:pollQuestion,options:options.split('\n').map(x=>x.trim()).filter(Boolean)})});
+      const result = await api('/api/meetings/'+meetingId+'/polls',{method:'POST',headers:{'Content-Type':'application/json','X-Admin-Key':adminKey},body:JSON.stringify({question:pollQuestion,options:options.split('\n').map(x=>x.trim()).filter(Boolean)})});
       setPollId(String(result.id)); setCreatedOptions(result.options || []); setStatus('Poll created. Poll ID: '+result.id);
     } catch(error) { setStatus(String(error)); }
   }
