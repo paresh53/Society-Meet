@@ -26,7 +26,7 @@ public class ApiController {
   return Map.of("id",id,"title",req.title(),"status","SCHEDULED");
  }
  @PostMapping("/meetings/{meetingId}/join") public Map<String,Object> join(@PathVariable long meetingId,@Valid @RequestBody JoinRequest req){
-  var rows=db.query("SELECT id,flat_number,member_name,member_role FROM society_member WHERE mygate_id=? AND flat_number=? AND active=TRUE AND (member_role='HOST' OR primary_owner=TRUE)",(rs,n)->Map.of("id",rs.getLong("id"),"flat",rs.getString("flat_number"),"name",Objects.toString(rs.getString("member_name"),""),"role",rs.getString("member_role")),req.mygateId().trim(),req.flatNumber().trim());
+  List<Map<String,Object>> rows=db.query("SELECT id,flat_number,member_name,member_role FROM society_member WHERE mygate_id=? AND flat_number=? AND active=TRUE AND (member_role='HOST' OR primary_owner=TRUE)",(rs,n)->{Map<String,Object> row=new HashMap<>();row.put("id",rs.getLong("id"));row.put("flat",rs.getString("flat_number"));row.put("name",Objects.toString(rs.getString("member_name"),""));row.put("role",rs.getString("member_role"));return row;},req.mygateId().trim(),req.flatNumber().trim());
   if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"This MyGate ID is not an active primary owner for the supplied flat.");
   Map<String,Object> m=rows.get(0); long memberId=(long)m.get("id");
   try {db.update("INSERT INTO attendance(meeting_id,member_id,flat_number) VALUES(?,?,?)",meetingId,memberId,m.get("flat"));}
@@ -51,7 +51,7 @@ public class ApiController {
   return Map.of("id",poll,"question",req.question(),"options",createdOptions);
  }
  @PostMapping("/meetings/{meetingId}/polls/{pollId}/vote") public Map<String,Object> vote(@PathVariable long meetingId,@PathVariable long pollId,@Valid @RequestBody VoteRequest req){
-  Long member=memberId(req.mygateId(),req.flatNumber());
+  Long member=memberId(meetingId,req.mygateId(),req.flatNumber());
   Integer open=db.queryForObject("SELECT COUNT(*) FROM meeting_poll WHERE id=? AND meeting_id=? AND open=TRUE",Integer.class,pollId,meetingId);
   if(open==null||open==0) throw new ResponseStatusException(HttpStatus.CONFLICT,"Poll is closed or not found.");
   try {
