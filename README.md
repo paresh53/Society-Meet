@@ -19,7 +19,9 @@ SocietyMeet is a society meeting MVP with an admin-managed Excel member master, 
 6. Only members who joined a meeting can submit questions or vote.
 7. Admin-key protected endpoints create meetings, import members, and create polls.
 8. Poll creation returns option IDs; members can vote once and view results.
-9. Browser camera/microphone permission and local preview are available. This is not remote video conferencing.
+9. LiveKit room-token endpoint issues short-lived tokens only to verified meeting attendees.
+10. LiveKit browser integration supports remote participant audio/video, local camera/microphone controls and screen sharing when LiveKit is configured.
+11. Hosts can mark questions answered and close polls using the admin key.
 
 ## Excel format
 
@@ -45,7 +47,7 @@ Requirements: Java 21, Maven 3.9+, Node 20+, Docker.
 3. Start web: `cd web && npm install && npm run dev`
 4. Open the Vite URL shown in the terminal (normally `http://localhost:5173`).
 
-API defaults to port 8080. Set `SOCIETYMEET_ADMIN_KEY` to a strong secret before use. Set `VITE_API_BASE_URL` in the frontend deployment to the backend URL.
+API defaults to port 8080. Set `SOCIETYMEET_ADMIN_KEY` to a strong secret before use. Set `VITE_API_BASE_URL` in the frontend deployment to the backend URL. For remote meetings, provision a LiveKit Cloud or self-hosted server and set backend environment variables `LIVEKIT_URL`, `LIVEKIT_API_KEY`, and `LIVEKIT_API_SECRET`. Without these, the local meeting, import, questions and polls still work, but live-room connection returns a clear configuration error.
 
 ## API endpoints
 
@@ -56,13 +58,16 @@ API defaults to port 8080. Set `SOCIETYMEET_ADMIN_KEY` to a strong secret before
 - `POST /api/meetings/{id}/join` — join using MyGate ID and flat.
 - `POST /api/meetings/{id}/questions` — submit a question after joining.
 - `GET /api/meetings/{id}/questions` — list submitted questions.
+- `POST /api/meetings/{id}/livekit-token` — issue a LiveKit token after verified attendance.
+- `PATCH /api/admin/meetings/{id}/questions/{questionId}/answer` — mark a question answered; requires `X-Admin-Key`.
+- `PATCH /api/admin/meetings/{id}/polls/{pollId}/close` — close a poll; requires `X-Admin-Key`.
 - `POST /api/meetings/{id}/polls` — create poll; requires `X-Admin-Key`.
 - `POST /api/meetings/{id}/polls/{pollId}/vote` — cast one vote after joining.
 - `GET /api/meetings/{id}/polls/{pollId}/results` — poll results.
 
 ## Not yet implemented
 
-Remote audio/video rooms, LiveKit token issuance, screen sharing, remote mute/camera moderation, WebSocket chat, secure individual member login/OTP, audit log and formal resolution voting are not implemented. Camera preview in the browser is local only.
+Remote audio/video rooms and screen sharing are integrated through LiveKit but require valid LiveKit server credentials. Host-side remote mute/camera moderation, WebSocket chat, secure individual member login/OTP, audit log and formal resolution voting are not implemented.
 
 The simple polls are not certified statutory society voting. Official resolutions may require society bylaw/legal review, eligibility rules, quorum, secrecy, independent audit and retention controls. Do not use this MVP for binding resolutions or production resident data until a security review, identity verification, backups, rate limiting, audit logging and deployment hardening are completed.
 
