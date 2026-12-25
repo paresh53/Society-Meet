@@ -16,7 +16,7 @@ A society meeting platform starter: member verification from an admin-uploaded E
 4. One participant per flat per meeting is enforced server-side.
 5. Meeting creation, join records, questions and simple polls/results.
 
-Video/audio rooms and screen sharing are planned as the next integration using LiveKit. The current starter does not claim to provide a production video-conferencing service yet.
+Video/audio rooms and screen sharing are planned as the next integration using LiveKit. The current starter does not claim to provide a production video-conferencing service yet. The synthetic test fixture uses MyGate ID 000 for a primary-owner member and 111 for a host.
 
 ## Excel format
 
@@ -28,7 +28,7 @@ Sheet: `Members`; header row: 1.
 | FlatNumber | Society flat, e.g. R1-101 |
 | MemberName | Member display name |
 | IsPrimaryOwner | TRUE/FALSE |
-| IsActive | TRUE/FALSE |
+| IsActive | TRUE/FALSE |\n| Role | MEMBER or HOST |
 
 Column names and sheet name are configurable in `backend/src/main/resources/societymeet-member-mapping.properties`.
 
