@@ -24,7 +24,7 @@ test('all primary workflows and action buttons work end to end', async ({ page }
   await expect(page.getByText('Member verified for this meeting')).toBeVisible();
 
   // Member tab, reset action and file chooser control
-  await page.getByRole('button', { name: 'Members', exact: true }).first().click();
+  await page.locator('.side-nav .nav-item').filter({ hasText: 'Members' }).click();
   await expect(page.getByRole('heading', { name: 'Member master' })).toBeVisible();
   await page.locator('input[type=file]').setInputFiles({
     name: 'residents.csv', mimeType: 'text/csv', buffer: Buffer.from('id,name\nO12345,Amit Sharma'),
