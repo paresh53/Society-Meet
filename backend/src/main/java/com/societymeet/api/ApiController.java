@@ -43,8 +43,12 @@ public class ApiController {
  }
  @PostMapping("/meetings/{meetingId}/polls") public Map<String,Object> createPoll(@PathVariable long meetingId,@Valid @RequestBody PollRequest req){
   Long poll=db.queryForObject("INSERT INTO meeting_poll(meeting_id,question) VALUES(?,?) RETURNING id",Long.class,meetingId,req.question());
-  for(String option:req.options()) db.update("INSERT INTO poll_option(poll_id,option_text) VALUES(?,?)",poll,option);
-  return Map.of("id",poll,"question",req.question(),"options",req.options());
+  List<Map<String,Object>> createdOptions=new ArrayList<>();
+  for(String option:req.options()){
+   Long optionId=db.queryForObject("INSERT INTO poll_option(poll_id,option_text) VALUES(?,?) RETURNING id",Long.class,poll,option);
+   createdOptions.add(Map.of("id",optionId,"text",option));
+  }
+  return Map.of("id",poll,"question",req.question(),"options",createdOptions);
  }
  @PostMapping("/meetings/{meetingId}/polls/{pollId}/vote") public Map<String,Object> vote(@PathVariable long meetingId,@PathVariable long pollId,@Valid @RequestBody VoteRequest req){
   Long member=memberId(req.mygateId(),req.flatNumber());
@@ -60,7 +64,7 @@ public class ApiController {
   return db.queryForList("SELECT o.id,o.option_text,COUNT(v.id) AS votes FROM poll_option o LEFT JOIN poll_vote v ON v.option_id=o.id WHERE o.poll_id=? GROUP BY o.id,o.option_text ORDER BY o.id",pollId);
  }
  private Long memberId(long meetingId,String id,String flat){
-  List<Long> rows=db.query("SELECT m.id FROM society_member m JOIN attendance a ON a.member_id=m.id AND a.meeting_id=? WHERE m.mygate_id=? AND m.flat_number=? AND m.primary_owner=TRUE AND m.active=TRUE",(rs,n)->rs.getLong(1),meetingId,id.trim(),flat.trim());
+  List<Long> rows=db.query("SELECT m.id FROM society_member m JOIN attendance a ON a.member_id=m.id AND a.meeting_id=? WHERE m.mygate_id=? AND m.flat_number=? AND (m.primary_owner=TRUE OR m.member_role='HOST') AND m.active=TRUE",(rs,n)->rs.getLong(1),meetingId,id.trim(),flat.trim());
   if(rows.isEmpty()) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Member must join this meeting with an eligible MyGate ID before submitting a question or voting.");
   return rows.get(0);
  }
